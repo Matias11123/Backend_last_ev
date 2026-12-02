@@ -2,6 +2,7 @@ from datetime import date
 from decimal import Decimal
 from unittest.mock import patch
 
+from django.contrib.auth.models import User
 from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.test import APITestCase
@@ -76,7 +77,31 @@ class ProductoAPITests(APITestCase):
         respuesta = self.client.post(self.lista_url, datos, format="json")
         self.assertEqual(respuesta.status_code, status.HTTP_400_BAD_REQUEST)
 
+    def test_login_jwt(self):
+        User.objects.create_user(username="tester", password="Clave12345!")
+        respuesta = self.client.post(
+            "/api/token/",
+            {"username": "tester", "password": "Clave12345!"},
+            format="json",
+        )
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
+        self.assertIn("access", respuesta.data)
+        self.assertIn("refresh", respuesta.data)
+
     def test_401_al_activar_is_authenticated(self):
         with patch.object(ProductoViewSet, "permission_classes", [IsAuthenticated]):
             respuesta = self.client.get(self.lista_url)
         self.assertEqual(respuesta.status_code, status.HTTP_401_UNAUTHORIZED)
+
+    def test_con_jwt_accede_al_activar_is_authenticated(self):
+        User.objects.create_user(username="tester", password="Clave12345!")
+        token = self.client.post(
+            "/api/token/",
+            {"username": "tester", "password": "Clave12345!"},
+            format="json",
+        ).data["access"]
+
+        with patch.object(ProductoViewSet, "permission_classes", [IsAuthenticated]):
+            self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {token}")
+            respuesta = self.client.get(self.lista_url)
+        self.assertEqual(respuesta.status_code, status.HTTP_200_OK)
