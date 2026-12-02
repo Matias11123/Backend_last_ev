@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Inventario de Productos - Frontend</title>
+  <style>
+    :root {
+      --azul: #2563eb;
+      --azul-oscuro: #1d4ed8;
+      --verde: #16a34a;
+      --rojo: #dc2626;
+      --gris: #64748b;
+      --fondo: #f1f5f9;
+      --borde: #e2e8f0;
+      --texto: #0f172a;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: "Segoe UI", Roboto, Arial, sans-serif;
+      background: var(--fondo);
+      color: var(--texto);
+      line-height: 1.5;
+    }
+
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff;
+      padding: 28px 20px;
+      text-align: center;
+    }
+
+    header h1 { margin: 0 0 4px; font-size: 1.6rem; }
+    header p { margin: 0; opacity: 0.85; font-size: 0.95rem; }
+
+    main {
+      max-width: 1100px;
+      margin: 0 auto;
+      padding: 24px 16px 60px;
+      display: grid;
+      gap: 24px;
+    }
+
+    section {
+      background: #fff;
+      border: 1px solid var(--borde);
+      border-radius: 12px;
+      padding: 20px;
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05);
+    }
+
+    h2 { margin: 0 0 16px; font-size: 1.15rem; }
+
+    .aviso {
+      display: none;
+      padding: 12px 14px;
+      border-radius: 8px;
+      margin-bottom: 16px;
+      font-size: 0.92rem;
+    }
+    .aviso.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .aviso.error { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+
+    .fila { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+    .campo { display: flex; flex-direction: column; gap: 4px; flex: 1 1 160px; }
+    .campo label { font-size: 0.82rem; font-weight: 600; color: var(--gris); }
+
+    input, textarea, select {
+      padding: 9px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-family: inherit;
+      background: #fff;
+      color: var(--texto);
+    }
+    input:focus, textarea:focus, select:focus {
+      outline: none;
+      border-color: var(--azul);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15);
+    }
+    textarea { resize: vertical; min-height: 42px; }
+
+    button {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 8px;
+      background: var(--azul);
+      color: #fff;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button:hover { background: var(--azul-oscuro); }
+    button.secundario { background: var(--gris); }
+    button.secundario:hover { background: #475569; }
+    button.peligro { background: var(--rojo); padding: 6px 10px; font-size: 0.8rem; }
+    button.peligro:hover { background: #b91c1c; }
+    button.editar { background: var(--verde); padding: 6px 10px; font-size: 0.8rem; }
+    button.editar:hover { background: #15803d; }
+
+    .estado-token { font-size: 0.85rem; color: var(--gris); margin-top: 8px; }
+    .estado-token.activo { color: var(--verde); font-weight: 600; }
+
+    .tabla-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; min-width: 720px; }
+    th, td { padding: 10px 8px; text-align: left; border-bottom: 1px solid var(--borde); }
+    th { background: #f8fafc; color: var(--gris); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+    tr:hover td { background: #f8fafc; }
+    .acciones { display: flex; gap: 6px; }
+    .etiqueta { padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; font-weight: 600; }
+    .si { background: #dcfce7; color: #166534; }
+    .no { background: #fee2e2; color: #991b1b; }
+
+    .oculto { display: none; }
+    .subtitulo { font-size: 0.85rem; color: var(--gris); margin: -8px 0 16px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Inventario de Productos</h1>
+    <p>Frontend que consume la API RESTful con Django REST Framework + JWT</p>
+  </header>
+
+  <main>
+    <!-- Avisos globales -->
+    <div id="aviso" class="aviso" role="status"></div>
+
+    <!-- Login JWT -->
+    <section>
+      <h2>Iniciar sesión (JWT)</h2>
+      <p class="subtitulo">Obtén el token desde <code>/api/token/</code>. Se usará en el header
+        <code>Authorization: Bearer &lt;token&gt;</code> cuando la API lo requiera.</p>
+      <div class="fila" id="form-login">
+        <div class="campo">
+          <label for="usuario">Usuario</label>
+          <input id="usuario" type="text" autocomplete="username" placeholder="admin">
+        </div>
+        <div class="campo">
+          <label for="clave">Contraseña</label>
+          <input id="clave" type="password" autocomplete="current-password" placeholder="Admin12345!">
+        </div>
+        <button type="button" id="btn-login">Entrar</button>
+        <button type="button" id="btn-logout" class="secundario oculto">Cerrar sesión</button>
+      </div>
+      <div id="estado-token" class="estado-token">Sin sesión: no hay token guardado.</div>
+    </section>
+
+    <!-- Formulario de creación / edición -->
+    <section>
+      <h2 id="titulo-form">Crear producto</h2>
+      <form id="form-producto" class="fila">
+        <div class="campo">
+          <label for="nombre">Nombre *</label>
+          <input id="nombre" name="nombre" type="text" required minlength="3">
+        </div>
+        <div class="campo">
+          <label for="categoria">Categoría</label>
+          <input id="categoria" name="categoria" type="text" value="General">
+        </div>
+        <div class="campo">
+          <label for="precio">Precio *</label>
+          <input id="precio" name="precio" type="number" step="0.01" min="0" required>
+        </div>
+        <div class="campo">
+          <label for="stock">Stock *</label>
+          <input id="stock" name="stock" type="number" step="1" min="0" value="0" required>
+        </div>
+        <div class="campo">
+          <label for="fecha_ingreso">Fecha de ingreso *</label>
+          <input id="fecha_ingreso" name="fecha_ingreso" type="date" required>
+        </div>
+        <div class="campo" style="flex-basis: 100%;">
+          <label for="descripcion">Descripción</label>
+          <textarea id="descripcion" name="descripcion"></textarea>
+        </div>
+        <div class="campo" style="flex: 0 0 auto;">
+          <label for="disponible">Disponible</label>
+          <input id="disponible" name="disponible" type="checkbox" checked style="width: 24px; height: 24px;">
+        </div>
+        <button type="submit" id="btn-guardar">Crear</button>
+        <button type="button" id="btn-cancelar" class="secundario oculto">Cancelar edición</button>
+      </form>
+    </section>
+
+    <!-- Listado -->
+    <section>
+      <h2>Productos registrados</h2>
+      <div class="tabla-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Nombre</th>
+              <th>Categoría</th>
+              <th>Precio</th>
+              <th>Stock</th>
+              <th>Disponible</th>
+              <th>Ingreso</th>
+              <th>Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="cuerpo-tabla">
+            <tr><td colspan="8">Cargando productos...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // URL base de la API. Ajusta el puerto si tu runserver usa otro.
+    const API_BASE = "http://127.0.0.1:8000/api";
+    const CLAVE_TOKEN = "inventario_access_token";
+
+    const aviso = document.getElementById("aviso");
+    const cuerpoTabla = document.getElementById("cuerpo-tabla");
+    const formProducto = document.getElementById("form-producto");
+    const tituloForm = document.getElementById("titulo-form");
+    const btnGuardar = document.getElementById("btn-guardar");
+    const btnCancelar = document.getElementById("btn-cancelar");
+    const estadoToken = document.getElementById("estado-token");
+    const btnLogin = document.getElementById("btn-login");
+    const btnLogout = document.getElementById("btn-logout");
+
+    let productoEnEdicion = null;
+
+    // --- Utilidades de UI ---
+    function mostrarAviso(mensaje, tipo = "ok") {
+      aviso.textContent = mensaje;
+      aviso.className = "aviso " + tipo;
+      clearTimeout(mostrarAviso._t);
+      mostrarAviso._t = setTimeout(() => { aviso.className = "aviso"; }, 6000);
+    }
+
+    function obtenerToken() {
+      return localStorage.getItem(CLAVE_TOKEN);
+    }
+
+    function cabeceras(conJson = false) {
+      const headers = {};
+      if (conJson) headers["Content-Type"] = "application/json";
+      const token = obtenerToken();
+      if (token) headers["Authorization"] = "Bearer " + token;
+      return headers;
+    }
+
+    function actualizarEstadoToken() {
+      const token = obtenerToken();
+      if (token) {
+        estadoToken.textContent = "Token activo en localStorage (se envía como Bearer).";
+        estadoToken.classList.add("activo");
+        btnLogout.classList.remove("oculto");
+      } else {
+        estadoToken.textContent = "Sin sesión: no hay token guardado.";
+        estadoToken.classList.remove("activo");
+        btnLogout.classList.add("oculto");
+      }
+    }
+
+    // Procesa la respuesta; si es 401 avisa claramente al usuario.
+    async function manejarRespuesta(respuesta) {
+      if (respuesta.status === 401) {
+        mostrarAviso("401 – debes iniciar sesión o tu token expiró.", "error");
+        throw new Error("401");
+      }
+      if (respuesta.status === 204) return null;
+      const data = await respuesta.json().catch(() => ({}));
+      if (!respuesta.ok) {
+        const detalle = data.detail
+          ? data.detail
+          : Object.entries(data).map(([k, v]) => `${k}: ${[].concat(v).join(" ")}`).join(" | ");
+        throw new Error(detalle || `Error HTTP ${respuesta.status}`);
+      }
+      return data;
+    }
+
+    // --- Operaciones CRUD ---
+    async function cargarProductos() {
+      try {
+        const respuesta = await fetch(`${API_BASE}/productos/`, { headers: cabeceras() });
+        const data = await manejarRespuesta(respuesta);
+        const productos = data.results ? data.results : data;
+        renderizarTabla(productos);
+      } catch (error) {
+        cuerpoTabla.innerHTML = `<tr><td colspan="8">No se pudo cargar: ${error.message}</td></tr>`;
+      }
+    }
+
+    function renderizarTabla(productos) {
+      if (!productos || productos.length === 0) {
+        cuerpoTabla.innerHTML = `<tr><td colspan="8">No hay productos registrados.</td></tr>`;
+        return;
+      }
+      cuerpoTabla.innerHTML = productos.map((p) => `
+        <tr>
+          <td>${p.id}</td>
+          <td>${escapar(p.nombre)}</td>
+          <td>${escapar(p.categoria)}</td>
+          <td>$${Number(p.precio).toLocaleString("es-CL")}</td>
+          <td>${p.stock}</td>
+          <td><span class="etiqueta ${p.disponible ? "si" : "no"}">${p.disponible ? "Sí" : "No"}</span></td>
+          <td>${p.fecha_ingreso}</td>
+          <td class="acciones">
+            <button class="editar" data-editar="${p.id}">Editar</button>
+            <button class="peligro" data-eliminar="${p.id}">Eliminar</button>
+          </td>
+        </tr>
+      `).join("");
+
+      cuerpoTabla.querySelectorAll("[data-editar]").forEach((btn) => {
+        btn.addEventListener("click", () => cargarProductoEnFormulario(
+          productos.find((p) => String(p.id) === btn.dataset.editar)
+        ));
+      });
+      cuerpoTabla.querySelectorAll("[data-eliminar]").forEach((btn) => {
+        btn.addEventListener("click", () => eliminarProducto(btn.dataset.eliminar));
+      });
+    }
+
+    function escapar(texto) {
+      return String(texto ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+    }
+
+    function cargarProductoEnFormulario(producto) {
+      if (!producto) return;
+      productoEnEdicion = producto.id;
+      document.getElementById("nombre").value = producto.nombre;
+      document.getElementById("categoria").value = producto.categoria;
+      document.getElementById("precio").value = producto.precio;
+      document.getElementById("stock").value = producto.stock;
+      document.getElementById("disponible").checked = producto.disponible;
+      document.getElementById("fecha_ingreso").value = producto.fecha_ingreso;
+      document.getElementById("descripcion").value = producto.descripcion || "";
+
+      tituloForm.textContent = `Editar producto #${producto.id}`;
+      btnGuardar.textContent = "Guardar cambios (PUT)";
+      btnCancelar.classList.remove("oculto");
+      window.scrollTo({ top: 0, behavior: "smooth" });
+    }
+
+    function limpiarFormulario() {
+      productoEnEdicion = null;
+      formProducto.reset();
+      document.getElementById("categoria").value = "General";
+      document.getElementById("stock").value = 0;
+      document.getElementById("disponible").checked = true;
+      tituloForm.textContent = "Crear producto";
+      btnGuardar.textContent = "Crear";
+      btnCancelar.classList.add("oculto");
+    }
+
+    async function guardarProducto(evento) {
+      evento.preventDefault();
+      const datos = {
+        nombre: document.getElementById("nombre").value.trim(),
+        categoria: document.getElementById("categoria").value.trim() || "General",
+        precio: document.getElementById("precio").value,
+        stock: document.getElementById("stock").value,
+        disponible: document.getElementById("disponible").checked,
+        fecha_ingreso: document.getElementById("fecha_ingreso").value,
+        descripcion: document.getElementById("descripcion").value.trim(),
+      };
+
+      const editando = productoEnEdicion !== null;
+      const url = editando ? `${API_BASE}/productos/${productoEnEdicion}/` : `${API_BASE}/productos/`;
+
+      try {
+        const respuesta = await fetch(url, {
+          method: editando ? "PUT" : "POST",
+          headers: cabeceras(true),
+          body: JSON.stringify(datos),
+        });
+        await manejarRespuesta(respuesta);
+        mostrarAviso(editando ? "Producto actualizado correctamente." : "Producto creado correctamente.", "ok");
+        limpiarFormulario();
+        cargarProductos();
+      } catch (error) {
+        mostrarAviso("No se pudo guardar: " + error.message, "error");
+      }
+    }
+
+    async function eliminarProducto(id) {
+      if (!confirm(`¿Eliminar el producto #${id}? Esta acción no se puede deshacer.`)) return;
+      try {
+        const respuesta = await fetch(`${API_BASE}/productos/${id}/`, {
+          method: "DELETE",
+          headers: cabeceras(),
+        });
+        await manejarRespuesta(respuesta);
+        mostrarAviso(`Producto #${id} eliminado.`, "ok");
+        cargarProductos();
+      } catch (error) {
+        mostrarAviso("No se pudo eliminar: " + error.message, "error");
+      }
+    }
+
+    // --- Login / logout JWT ---
+    async function iniciarSesion() {
+      const username = document.getElementById("usuario").value.trim();
+      const password = document.getElementById("clave").value;
+      if (!username || !password) {
+        mostrarAviso("Ingresa usuario y contraseña.", "error");
+        return;
+      }
+      try {
+        const respuesta = await fetch(`${API_BASE}/token/`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username, password }),
+        });
+        const data = await respuesta.json().catch(() => ({}));
+        if (!respuesta.ok) {
+          throw new Error(data.detail || "Credenciales inválidas.");
+        }
+        localStorage.setItem(CLAVE_TOKEN, data.access);
+        actualizarEstadoToken();
+        mostrarAviso("Sesión iniciada. Token JWT guardado.", "ok");
+        cargarProductos();
+      } catch (error) {
+        mostrarAviso("No se pudo iniciar sesión: " + error.message, "error");
+      }
+    }
+
+    function cerrarSesion() {
+      localStorage.removeItem(CLAVE_TOKEN);
+      actualizarEstadoToken();
+      mostrarAviso("Sesión cerrada. Token eliminado.", "ok");
+    }
+
+    // --- Eventos ---
+    formProducto.addEventListener("submit", guardarProducto);
+    btnCancelar.addEventListener("click", limpiarFormulario);
+    btnLogin.addEventListener("click", iniciarSesion);
+    btnLogout.addEventListener("click", cerrarSesion);
+
+    // --- Inicio ---
+    document.getElementById("fecha_ingreso").value = new Date().toISOString().split("T")[0];
+    actualizarEstadoToken();
+    cargarProductos();
+  </script>
+</body>
+</html>
